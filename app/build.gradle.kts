@@ -5,6 +5,19 @@ plugins {
   alias(libs.plugins.ksp)
 }
 
+val releaseKeystorePath = System.getenv("SIGNING_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
+val releaseKeystorePassword = System.getenv("SIGNING_KEYSTORE_PASSWORD")?.takeIf { it.isNotBlank() }
+val releaseKeyAlias = System.getenv("SIGNING_KEY_ALIAS")?.takeIf { it.isNotBlank() }
+val releaseKeyPassword = System.getenv("SIGNING_KEY_PASSWORD")?.takeIf { it.isNotBlank() }
+val hasReleaseSigning =
+  releaseKeystorePath != null &&
+    releaseKeystorePassword != null &&
+    releaseKeyAlias != null &&
+    releaseKeyPassword != null
+
+val configuredVersionName = (findProperty("appVersionName") as? String)?.trim()?.ifBlank { null } ?: "1.0.0"
+val configuredVersionCode = (findProperty("appVersionCode") as? String)?.trim()?.toIntOrNull() ?: 1
+
 android {
   namespace = "com.projecthome.launcher"
   compileSdk = 36
@@ -12,13 +25,27 @@ android {
     applicationId = "com.projecthome.launcher"
     minSdk = 24
     targetSdk = 36
-    versionCode = 1
-    versionName = "1.0.0"
+    versionCode = configuredVersionCode
+    versionName = configuredVersionName
+  }
+
+  signingConfigs {
+    if (hasReleaseSigning) {
+      create("release") {
+        storeFile = file(releaseKeystorePath!!)
+        storePassword = releaseKeystorePassword
+        keyAlias = releaseKeyAlias
+        keyPassword = releaseKeyPassword
+      }
+    }
   }
 
   buildTypes {
     release {
       isMinifyEnabled = false
+      if (hasReleaseSigning) {
+        signingConfig = signingConfigs.getByName("release")
+      }
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
     }
   }

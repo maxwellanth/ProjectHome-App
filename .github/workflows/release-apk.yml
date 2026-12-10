@@ -30,15 +30,74 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Run unit tests & build APK
-        run: ./gradlew testDebugUnitTest assembleDebug
+      - name: Resolve version metadata & signing keystore
+        id: meta
+        env:
+          RAW_TAG: ${{ github.event.inputs.tag || github.ref_name }}
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          TAG_NAME="${RAW_TAG}"
+          VERSION_NAME="${TAG_NAME#v}"
+          VERSION_CODE="${{ github.run_number }}"
+          echo "tag_name=${TAG_NAME}" >> "$GITHUB_OUTPUT"
+          echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASS" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASS" ]; then
+            KEYSTORE_PATH="${RUNNER_TEMP}/projecthome-release.jks"
+            printf '%s' "$KEYSTORE_B64" | base64 --decode > "$KEYSTORE_PATH"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "keystore_path=${KEYSTORE_PATH}" >> "$GITHUB_OUTPUT"
+            echo "Using persistent release signing keystore for ${TAG_NAME} (versionCode=${VERSION_CODE})."
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Signing secrets (ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD) not set; falling back to debug APK."
+          fi
+
+      - name: Run unit tests & build signed release APK
+        if: steps.meta.outputs.signed == 'true'
+        env:
+          SIGNING_KEYSTORE_PATH: ${{ steps.meta.outputs.keystore_path }}
+          SIGNING_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          ./gradlew testDebugUnitTest assembleRelease \
+            -PappVersionName="${{ steps.meta.outputs.version_name }}" \
+            -PappVersionCode="${{ steps.meta.outputs.version_code }}"
+
+      - name: Run unit tests & build debug fallback APK
+        if: steps.meta.outputs.signed != 'true'
+        run: |
+          ./gradlew testDebugUnitTest assembleDebug \
+            -PappVersionName="${{ steps.meta.outputs.version_name }}" \
+            -PappVersionCode="${{ steps.meta.outputs.version_code }}"
 
       - name: Publish GitHub Release with APK
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG_NAME: ${{ github.event.inputs.tag || github.ref_name }}
+          TAG_NAME: ${{ steps.meta.outputs.tag_name }}
+          IS_SIGNED: ${{ steps.meta.outputs.signed }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk "ProjectHome-${TAG_NAME}.apk"
-          gh release create "${TAG_NAME}" "ProjectHome-${TAG_NAME}.apk" \
-            --title "ProjectHome ${TAG_NAME}" \
-            --generate-notes
+          if [ "$IS_SIGNED" = "true" ]; then
+            SRC_APK="app/build/outputs/apk/release/app-release.apk"
+          else
+            SRC_APK="app/build/outputs/apk/debug/app-debug.apk"
+          fi
+          OUT_APK="ProjectHome-${TAG_NAME}.apk"
+          cp "$SRC_APK" "$OUT_APK"
+
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" "$OUT_APK" --clobber
+          else
+            gh release create "$TAG_NAME" "$OUT_APK" \
+              --title "ProjectHome ${TAG_NAME}" \
+              --generate-notes
+          fi
+
+      - name: Clean up temporary keystore
+        if: always() && steps.meta.outputs.signed == 'true'
+        run: rm -f "${{ steps.meta.outputs.keystore_path }}"

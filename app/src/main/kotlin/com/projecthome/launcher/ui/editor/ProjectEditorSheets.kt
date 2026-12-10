@@ -566,7 +566,7 @@ fun LauncherSettingsSheet(
         value = repoSlugInput,
         onValueChange = { repoSlugInput = it },
         label = { Text("GitHub Repo (owner/repo)") },
-        placeholder = { Text("maxwellanth/ProjectHome", color = Color(0xFF686868)) },
+        placeholder = { Text("maxwellanth/ProjectHOME", color = Color(0xFF686868)) },
         singleLine = true,
         modifier = Modifier.fillMaxWidth(),
         colors = monoFieldColors()
