@@ -6,6 +6,27 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
 import com.projecthome.launcher.data.apps.InstalledAppsRepository
 import com.projecthome.launcher.data.local.LauncherPreferences
@@ -20,6 +41,7 @@ import com.projecthome.launcher.ui.SettingsStore
 import com.projecthome.launcher.ui.theme.ProjectHomeTheme
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import java.io.File
 
 class MainActivity : ComponentActivity() {
 
@@ -30,10 +52,19 @@ class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
 
-    enableEdgeToEdge(
-      statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-      navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
-    )
+    installCrashRecorder()
+
+    runCatching {
+      enableEdgeToEdge(
+        statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+        navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+      )
+    }
+
+    val crashFile = File(cacheDir, "last_crash.txt")
+    val previousCrash = runCatching {
+      if (crashFile.exists()) crashFile.readText().take(3500) else null
+    }.getOrNull()
 
     val database = ProjectHomeDatabase.getInstance(applicationContext)
     val projectRepository = LocalProjectRepository(database.projectDao())
@@ -70,14 +101,61 @@ class MainActivity : ComponentActivity() {
 
     setContent {
       ProjectHomeTheme {
-        ProjectHomeRoot(
-          controller = controller,
-          homeReturnEvents = homeReturnEvents,
-          onLaunchAppDirectly = { appsRepository.launchApp(it) },
-          onOpenAppInfo = { appsRepository.openAppInfo(it) },
-          onOpenDefaultHomeSettings = { appsRepository.openDefaultHomeSettings() }
+        var crashReport by remember { mutableStateOf(previousCrash) }
+        val report = crashReport
+        if (report != null) {
+          Column(
+            modifier = Modifier
+              .fillMaxSize()
+              .background(Color(0xFF0E0E0E))
+              .statusBarsPadding()
+              .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+          ) {
+            Text("ProjectHome Crash Diagnostic", color = Color.White, fontSize = 18.sp)
+            Text(
+              text = report,
+              color = Color(0xFFD0D0D0),
+              fontFamily = FontFamily.Monospace,
+              fontSize = 11.sp,
+              modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+            )
+            Button(
+              onClick = {
+                runCatching { crashFile.delete() }
+                crashReport = null
+              },
+              modifier = Modifier.fillMaxWidth(),
+              colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF0E0E0E))
+            ) {
+              Text("Clear & Continue to ProjectHome")
+            }
+          }
+        } else {
+          ProjectHomeRoot(
+            controller = controller,
+            homeReturnEvents = homeReturnEvents,
+            onLaunchAppDirectly = { appsRepository.launchApp(it) },
+            onOpenAppInfo = { appsRepository.openAppInfo(it) },
+            onOpenDefaultHomeSettings = { appsRepository.openDefaultHomeSettings() }
+          )
+        }
+      }
+    }
+  }
+
+  private fun installCrashRecorder() {
+    val previous = Thread.getDefaultUncaughtExceptionHandler()
+    Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+      runCatching {
+        File(cacheDir, "last_crash.txt").writeText(
+          "Thread: ${thread.name}\n${throwable.stackTraceToString()}"
         )
       }
+      previous?.uncaughtException(thread, throwable)
     }
   }
 

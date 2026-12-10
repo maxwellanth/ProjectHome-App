@@ -88,7 +88,8 @@ class ProjectHomeController(
   private val hourProvider: () -> Int = { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) },
   dispatcher: CoroutineDispatcher = Dispatchers.Main.immediate
 ) {
-  private val scope = CoroutineScope(SupervisorJob() + dispatcher)
+  private val errorHandler = kotlinx.coroutines.CoroutineExceptionHandler { _, _ -> }
+  private val scope = CoroutineScope(SupervisorJob() + dispatcher + errorHandler)
   private val orchestrator = AgentOrchestrator(repository)
   private val sprintTimerFlow = MutableStateFlow<SprintTimerState?>(null)
   private val updateStateFlow = MutableStateFlow<AppUpdateState>(AppUpdateState.Idle)

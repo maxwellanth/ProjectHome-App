@@ -53,13 +53,15 @@ class InstalledAppsRepository(
         addAction(Intent.ACTION_PACKAGE_CHANGED)
         addDataScheme("package")
       }
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        context.registerReceiver(packageReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
-      } else {
-        @Suppress("DEPRECATION")
-        context.registerReceiver(packageReceiver, filter)
+      runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+          context.registerReceiver(packageReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+          @Suppress("DEPRECATION")
+          context.registerReceiver(packageReceiver, filter)
+        }
+        receiverRegistered = true
       }
-      receiverRegistered = true
     }
     refreshApps()
   }
@@ -180,7 +182,11 @@ class InstalledAppsRepository(
   private fun drawableToImageBitmap(drawable: Drawable): ImageBitmap {
     val sizePx = 128
     if (drawable is BitmapDrawable && drawable.bitmap != null) {
-      return Bitmap.createScaledBitmap(drawable.bitmap, sizePx, sizePx, true).asImageBitmap()
+      val src = drawable.bitmap
+      val isHardware = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && src.config == Bitmap.Config.HARDWARE
+      if (!isHardware) {
+        return Bitmap.createScaledBitmap(src, sizePx, sizePx, true).asImageBitmap()
+      }
     }
     val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)

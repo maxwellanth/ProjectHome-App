@@ -56,6 +56,8 @@ fun DynamicBackdropCanvas(
   )
 
   Canvas(modifier = modifier.fillMaxSize()) {
+    if (size.width < 1f || size.height < 1f) return@Canvas
+
     // Base monochromatic vertical tonal gradient
     drawRect(
       brush = Brush.verticalGradient(
@@ -64,7 +66,7 @@ fun DynamicBackdropCanvas(
     )
 
     // Subtle single-hue radial atmospheric bloom whose radius & luminance grow with progress
-    val glowRadius = size.maxDimension * (0.45f + animatedProgress * 0.45f)
+    val glowRadius = (size.maxDimension * (0.45f + animatedProgress * 0.45f)).coerceAtLeast(1f)
     val glowAlpha = 0.08f + animatedProgress * 0.16f
     drawCircle(
       brush = Brush.radialGradient(
@@ -112,7 +114,7 @@ fun DynamicBackdropCanvas(
 }
 
 private fun DrawScope.drawBlueprint(lineColor: Color, progress: Float) {
-  val step = size.width / 8f
+  val step = (size.width / 8f).coerceAtLeast(12f)
   val gridAlpha = 0.06f + progress * 0.06f
   var x = 0f
   while (x <= size.width) {
@@ -193,7 +195,7 @@ private fun DrawScope.drawTopographic(lineColor: Color, progress: Float) {
 }
 
 private fun DrawScope.drawTerminal(lineColor: Color, progress: Float) {
-  val spacing = size.width / 14f
+  val spacing = (size.width / 14f).coerceAtLeast(10f)
   val activeRows = (size.height / spacing * (0.35f + progress * 0.65f)).toInt()
   var row = 0
   var y = spacing * 0.6f

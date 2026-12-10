@@ -9,7 +9,6 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,9 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -197,32 +193,43 @@ fun HomeLauncherPage(
 
       Spacer(modifier = Modifier.weight(1f))
 
-      // Pinned Favorites Grid (4 columns, monochrome filter enabled by default)
+      // Pinned Favorites Grid (4 columns, non-lazy wrap-content layout safe inside Column)
       if (pinnedApps.isNotEmpty()) {
+        val rows = remember(pinnedApps) { pinnedApps.take(12).chunked(4) }
         Surface(
           modifier = Modifier.fillMaxWidth(),
           shape = RoundedCornerShape(24.dp),
           color = Color.Black.copy(alpha = 0.38f),
           border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f))
         ) {
-          LazyVerticalGrid(
-            columns = GridCells.Fixed(4),
-            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            userScrollEnabled = false,
-            modifier = Modifier.fillMaxWidth()
+          Column(
+            modifier = Modifier
+              .fillMaxWidth()
+              .padding(horizontal = 10.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
           ) {
-            items(pinnedApps.take(12), key = { it.packageName }) { app ->
-              HomeAppTile(
-                app = app,
-                isFrictionFlagged = frictionPackages.contains(app.packageName),
-                colorFilter = if (monochromeIcons) monoFilter else null,
-                onLaunch = { onLaunchApp(app) },
-                onUnpin = { onUnpinApp(app) },
-                onToggleFriction = { onToggleFrictionApp(app.packageName) },
-                onOpenInfo = { onOpenAppInfo(app.packageName) }
-              )
+            rows.forEach { rowApps ->
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+              ) {
+                rowApps.forEach { app ->
+                  Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    HomeAppTile(
+                      app = app,
+                      isFrictionFlagged = frictionPackages.contains(app.packageName),
+                      colorFilter = if (monochromeIcons) monoFilter else null,
+                      onLaunch = { onLaunchApp(app) },
+                      onUnpin = { onUnpinApp(app) },
+                      onToggleFriction = { onToggleFrictionApp(app.packageName) },
+                      onOpenInfo = { onOpenAppInfo(app.packageName) }
+                    )
+                  }
+                }
+                repeat(4 - rowApps.size) {
+                  Spacer(modifier = Modifier.weight(1f))
+                }
+              }
             }
           }
         }

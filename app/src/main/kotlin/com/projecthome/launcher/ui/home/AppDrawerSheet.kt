@@ -145,6 +145,7 @@ fun AppDrawerSheet(
 
       LazyVerticalGrid(
         columns = GridCells.Fixed(4),
+        modifier = Modifier.weight(1f).fillMaxWidth(),
         contentPadding = PaddingValues(bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)

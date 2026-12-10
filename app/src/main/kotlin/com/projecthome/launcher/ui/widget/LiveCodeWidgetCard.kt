@@ -203,22 +203,30 @@ fun LiveCodeWidgetCard(
           .fillMaxWidth()
           .height(widget.heightDp.coerceIn(110, 460).dp),
         factory = { ctx ->
-          WebView(ctx).apply {
-            setBackgroundColor(AndroidColor.TRANSPARENT)
-            isVerticalScrollBarEnabled = false
-            isHorizontalScrollBarEnabled = false
-            settings.apply {
-              javaScriptEnabled = true
-              domStorageEnabled = true
-              allowFileAccess = false
-              allowContentAccess = false
-              cacheMode = WebSettings.LOAD_NO_CACHE
+          runCatching {
+            WebView(ctx).apply {
+              setBackgroundColor(AndroidColor.TRANSPARENT)
+              isVerticalScrollBarEnabled = false
+              isHorizontalScrollBarEnabled = false
+              settings.apply {
+                javaScriptEnabled = true
+                domStorageEnabled = true
+                allowFileAccess = false
+                allowContentAccess = false
+                cacheMode = WebSettings.LOAD_NO_CACHE
+              }
+              addJavascriptInterface(bridge, "ProjectHome")
+              webViewRef = this
             }
-            addJavascriptInterface(bridge, "ProjectHome")
-            webViewRef = this
+          }.getOrElse {
+            android.widget.TextView(ctx).apply {
+              text = "WebView unavailable on this device."
+              setTextColor(AndroidColor.LTGRAY)
+            }
           }
         },
-        update = { wv ->
+        update = { view ->
+          val wv = view as? WebView ?: return@AndroidView
           webViewRef = wv
           if (loadedVersionKey != versionKey) {
             loadedVersionKey = versionKey

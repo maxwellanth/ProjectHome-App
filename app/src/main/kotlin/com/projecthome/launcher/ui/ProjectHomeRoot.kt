@@ -161,7 +161,7 @@ fun ProjectHomeRoot(
     HorizontalPager(
       state = pagerState,
       modifier = Modifier.fillMaxSize(),
-      beyondViewportPageCount = 1
+      beyondViewportPageCount = 0
     ) { page ->
       when (page) {
         0 -> {
