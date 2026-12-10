@@ -11,7 +11,7 @@ A **monochromatic, ADHD-proof Android Home launcher** (`CATEGORY_HOME`) with dyn
   - Prompt the agent from any screen to mutate projects, phases, tasks, roadblocks, slice overwhelming tasks into 2-minute micro-steps, redesign themes, or code/hot-reload interactive monochrome HTML/CSS/JS widgets bridged via `window.ProjectHome` (with Code Inspector & 1-tap Rollback).
   - Supports **Google Gemini API**, **OpenAI-compatible endpoints** (encrypted via `AndroidKeyStore`), and an **Offline Local Mode** out of the box.
 - **1-Tap In-App Self-Updater**:
-  - Pre-configured for `maxwellanth/ProjectHOME` GitHub Releases (or any Direct APK URL in **Settings → App Updates**).
+  - Pre-configured for `maxwellanth/ProjectHome-App` GitHub Releases (or any Direct APK URL in **Settings → App Updates**).
   - Push a `v*` tag (e.g. `v1.0.1`) or run the **Build & Publish ProjectHome APK Release** GitHub Actions workflow to publish a new APK release, then tap the Update icon in Command Center on your phone.
 
 ## Persistent Signing for Seamless In-Place Updates

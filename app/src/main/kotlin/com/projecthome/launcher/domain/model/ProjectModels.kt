@@ -266,6 +266,6 @@ data class LauncherSettings(
   val updateDirectApkUrl: String = ""
 ) {
   companion object {
-    const val DEFAULT_UPDATE_REPO_SLUG = "maxwellanth/ProjectHOME"
+    const val DEFAULT_UPDATE_REPO_SLUG = "maxwellanth/ProjectHome-App"
   }
 }
